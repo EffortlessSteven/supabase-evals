@@ -1,0 +1,45 @@
+name: Queue scorer replay
+on:
+  push:
+    branches: [test/queue-auth-replay]
+permissions:
+  contents: read
+jobs:
+  replay:
+    if: github.repository == 'EffortlessSteven/supabase-evals'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fixture: [luna, kimi, qwen]
+        version: [original, patched]
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Stage archived worker and unmodified scorer
+        run: |
+          scenario=evals/benchmark/build-cli-003-pg-cron-queue-workflow
+          rev=ce8a0669cbb556c315adc5a26409724e1a55ba18
+          if [[ '${{ matrix.version }}' == patched ]]; then rev=112d41e531d9f6bf0a7ec0a5920d6301d74a0dc6; fi
+          git show "$rev:$scenario/EVAL.ts" > replay/scorer.ts
+          mkdir work
+          cp -R "$scenario/local/supabase" work/
+          cp -R replay/${{ matrix.fixture }}/supabase/. work/supabase/
+          npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund supabase@2.117.0
+          echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
+          command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
+      - name: Start local benchmark services
+        working-directory: work
+        run: |
+          supabase --version
+          supabase start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,logflare,vector,supavisor > /dev/null
+      - name: Verify HTTP attempts, scorer verdict and seed state
+        working-directory: work
+        run: node ../replay/check.mjs ${{ matrix.fixture }} ${{ matrix.version }}

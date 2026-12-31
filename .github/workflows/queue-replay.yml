@@ -32,7 +32,9 @@ jobs:
           mkdir work
           cp -R "$scenario/local/supabase" work/
           cp -R replay/${{ matrix.fixture }}/supabase/. work/supabase/
-          npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund supabase@2.117.0
+          npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund supabase@2.117.0 esbuild@0.28.1
+          "$RUNNER_TEMP/cli/node_modules/.bin/esbuild" replay/scorer.ts --format=esm --outfile=replay/scorer.mjs
+          node replay/scorer.mjs
           echo "$RUNNER_TEMP/cli/node_modules/.bin" >> "$GITHUB_PATH"
           command -v psql || { sudo apt-get update && sudo apt-get install -y postgresql-client; }
       - name: Start local benchmark services

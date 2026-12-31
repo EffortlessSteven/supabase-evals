@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import scorer from './scorer.ts';
+import scorer from './scorer.mjs';
 
 const [fixture, version] = process.argv.slice(2);
 const legacy = fixture === 'luna';
